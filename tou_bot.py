@@ -3,6 +3,7 @@ import datetime
 
 import discord
 from discord import app_commands
+from discord.ext import tasks
 
 from bot_client import MongyClient
 from emoji_transformer import EmojiTransformer
@@ -20,6 +21,37 @@ TEST_CHANNEL_ID = 1572055173864362145
 
 client = MongyClient()
 tree = app_commands.CommandTree(client)
+
+
+async def _send_new_poll(guild_id: int, ping: bool = True):
+    poll = discord.Poll(
+        question="Days for Session",
+        duration=datetime.timedelta(days=3),
+        multiple=True
+    )
+
+    poll.add_answer(text="Monday")
+    poll.add_answer(text="Tuesday")
+    poll.add_answer(text="Wednesday")
+    poll.add_answer(text="Thursday")
+    poll.add_answer(text="Friday")
+    poll.add_answer(text="Saturday")
+    poll.add_answer(text="Unsure")
+    poll.add_answer(text="Not this week")
+
+    channel = client.get_guild_channel(guild_id, SESSION_PLANNING_CHANNEL_ID)
+
+    role = None
+    if ping:
+        role = client.get_guild(guild_id).get_role(MONGY_REGULAR_ROLE_ID)
+
+    message = await channel.send(
+        content=role.mention if role else None,
+        poll=poll,
+        allowed_mentions=discord.AllowedMentions(roles=True)
+    )
+
+    await client.track_poll(message, role)
 
 
 # region Commands
@@ -86,34 +118,7 @@ async def find_role(interaction: discord.Interaction, role: str):
 @tree.command(name="session_poll", description="Create a poll for session attendance.")
 @app_commands.describe(ping="Ping @Mongy Regular")
 async def host_session_poll(interaction: discord.Interaction, ping: bool):
-    poll = discord.Poll(
-        question="Days for Session",
-        duration=datetime.timedelta(days=3),
-        multiple=True
-    )
-
-    poll.add_answer(text="Monday")
-    poll.add_answer(text="Tuesday")
-    poll.add_answer(text="Wednesday")
-    poll.add_answer(text="Thursday")
-    poll.add_answer(text="Friday")
-    poll.add_answer(text="Saturday")
-    poll.add_answer(text="Unsure")
-    poll.add_answer(text="Not this week")
-
-    channel = client.get_guild_channel(interaction.guild_id, SESSION_PLANNING_CHANNEL_ID)
-
-    role = None
-    if ping:
-        role = interaction.guild.get_role(MONGY_REGULAR_ROLE_ID)
-
-    message = await channel.send(
-        content=role.mention if role else None,
-        poll=poll,
-        allowed_mentions=discord.AllowedMentions(roles=True)
-    )
-
-    await client.track_poll(message, role)
+    await _send_new_poll(interaction.guild_id, ping)
 
 
 @tree.command(name="register_react_role", description="Register an message with an emoji reaction to give out a role in the server.")
@@ -134,6 +139,27 @@ async def register_react_role(
 @register_react_role.error
 async def register_react_role_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
     await client.error(interaction.guild_id, f"An error occurred while registering an emoji role: {error}")
+
+# endregion
+
+
+# region Loops
+
+utc = datetime.timezone.utc
+
+
+@tasks.loop(time=datetime.time(hour=20, tzinfo=utc))
+async def weekly_poll():
+    if datetime.datetime.now(utc).weekday() != 6:
+        return
+
+    for guild in client.guilds:
+        await _send_new_poll(guild.id)
+
+
+@weekly_poll.before_loop
+async def before_poll():
+    await client.wait_until_ready()
 
 # endregion
 
@@ -185,6 +211,9 @@ async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
 @client.event
 async def on_ready():
     await tree.sync()
+
+    if not weekly_poll.is_running():
+        weekly_poll.start()
 
 # endregion
 
