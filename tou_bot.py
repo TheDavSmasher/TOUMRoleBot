@@ -1,5 +1,5 @@
 import os
-from datetime import timedelta
+import datetime
 
 import discord
 from discord import app_commands
@@ -88,7 +88,7 @@ async def find_role(interaction: discord.Interaction, role: str):
 async def host_session_poll(interaction: discord.Interaction, ping: bool):
     poll = discord.Poll(
         question="Days for Session",
-        duration=timedelta(days=3),
+        duration=datetime.timedelta(days=3),
         multiple=True
     )
 
