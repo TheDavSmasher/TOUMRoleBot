@@ -27,7 +27,7 @@ def _message_track_match(content: str) -> tuple[int, int, int] | None:
     if not track_match:
         return None
 
-    return track_match.group(1), track_match.group(2), track_match.group(3)
+    return int(track_match.group(1)), int(track_match.group(2)), int(track_match.group(3))
 
 
 def _valid_track_message(track_message: discord.Message | None, guild_id: int, channel_id: int, message_id: int) -> bool:
