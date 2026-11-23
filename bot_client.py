@@ -276,23 +276,33 @@ class MongyClient(discord.Client):
     def _get_poll_track_log(self, message: discord.Message, user_ids: set[int], role_users: tuple[discord.Role, set[int]] | None) -> str:
         log_content = POLL_TRACK_FORMAT.format(jump_url=message.jump_url)
 
-        total_members = self._get_member_count(message.channel.members)
+        total_members, missing_members = self._get_member_count(user_ids, message.channel.members)
         log_content += f"\n **Votes:** {len(user_ids)}/{total_members}"
 
+        role_missing_members: list[discord.Member] = []
         if role_users:
             role, role_user_ids = role_users
 
-            total_role_members = self._get_member_count(role.members)
+            total_role_members, role_missing_members = self._get_member_count(role_user_ids, role.members)
             log_content += f" ({len(role_user_ids)}/{total_role_members})"
+
+            missing_members = [m for m in missing_members if m not in role_missing_members]
+
+        if missing_members or role_missing_members:
+            log_content += "\n\nMissing votes:\n"
+            if missing_members:
+                log_content += " " + ", ".join(m.mention for m in missing_members)
+            if role_missing_members:
+                log_content += " (" + ", ".join(m.mention for m in role_missing_members) + ")"
 
         return log_content
 
-    def _get_member_count(self, members: list[discord.Member]) -> int:
+    def _get_member_count(self, user_ids: set[int], members: list[discord.Member]) -> tuple[int, list[discord.Member]]:
         total = len(members)
         if self.user in members:
             total = total - 1
 
-        return total
+        return total, [member for member in members if member.id not in user_ids and member != self.user]
 
     # endregion
 
