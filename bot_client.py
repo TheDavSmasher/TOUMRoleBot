@@ -269,14 +269,23 @@ class MongyClient(discord.Client):
         return None
 
     def _get_poll_track_log(self, message: discord.Message, user_ids: set[int], role_users: tuple[discord.Role, set[int]] | None) -> str:
-        count = len(role_users[1]) if role_users else len(user_ids)
+        total_members = self._get_member_count(message.channel.members)
+        log_content = POLL_TRACK_FORMAT.format(jump_url=message.jump_url, count=len(user_ids), total_members=total_members)
 
-        members = role_users[0].members if role_users else message.channel.members
-        total_members = len(members)
+        if role_users:
+            role, role_user_ids = role_users
+
+            total_role_members = self._get_member_count(role.members)
+            log_content += f" ({len(role_user_ids)}/{total_role_members})"
+
+        return log_content
+
+    def _get_member_count(self, members: list[discord.Member]) -> int:
+        total = len(members)
         if self.user in members:
-            total_members = total_members - 1
+            total = total - 1
 
-        return POLL_TRACK_FORMAT.format(jump_url=message.jump_url, count=count, total_members=total_members)
+        return total
 
     # endregion
 
