@@ -251,7 +251,10 @@ class MongyClient(discord.Client):
             return
 
         track_log = self._get_poll_track_log(message, user_ids, role_users)
-        await track_message.edit(content=track_log)
+        await track_message.edit(
+            content=track_log,
+            allowed_mentions=discord.AllowedMentions(users=False)
+        )
 
     async def _get_poll_track_message(self, track_id: int | None, guild_id: int, channel_id: int, message_id: int) -> discord.Message | None:
         log_channel_id = self._logging_channel_id(guild_id)
