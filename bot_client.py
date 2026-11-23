@@ -162,7 +162,7 @@ class MongyClient(discord.Client):
     def _cache_sent_message(self, message: discord.Message):
         self._message_cache[(message.guild.id, message.channel.id, message.id)] = message
 
-    async def _remove_message_cache(self, guild_id: int, channel_id: int, message_id: int):
+    async def _remove_message_cache(self, guild_id: int, channel_id: int, message_id: int, delete: bool = True):
         key = (guild_id, channel_id, message_id)
 
         message = self._message_cache.pop(key, None)
@@ -174,7 +174,7 @@ class MongyClient(discord.Client):
         if poll_votes:
             # Remove its track log
             track_message = self._message_cache.pop((guild_id, log_channel_id, poll_votes[2]), None)
-            if track_message:
+            if track_message and delete:
                 await track_message.delete()
             return
 
