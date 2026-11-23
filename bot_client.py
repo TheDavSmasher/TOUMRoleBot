@@ -300,8 +300,39 @@ class MongyClient(discord.Client):
         if key not in self._message_cache:
             return
 
+        if await self._on_poll_end(payload):
+            return
+
         channel = self.get_guild_channel(*key[:2])
         self._message_cache[key] = await channel.fetch_message(payload.message_id)
+
+    async def _on_poll_end(self, payload: discord.RawMessageUpdateEvent) -> bool:
+        key = (payload.guild_id, payload.channel_id, payload.message_id)
+
+        poll_votes = await self.get_tracked_poll(*key)
+        if not poll_votes:
+            return False
+
+        poll_data = payload.data.get("poll")
+        if not poll_data:
+            return False
+
+        track_message = await self._get_poll_track_message(poll_votes[2], *key)
+        if not track_message:
+            return False
+
+        message = await self.get_bot_message(*key)
+        if not message:
+            return False
+
+        results = poll_data.get("results", {})
+        if not results.get("is_finalized"):
+            return False
+
+        await track_message.edit(content=f"[POLL] Finished tracking session poll in {message.jump_url}.")
+
+        await self._remove_message_cache(*key, False)
+        return True
 
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent):
         guild_id, channel_id, message_id = payload.guild_id, payload.channel_id, payload.message_id
