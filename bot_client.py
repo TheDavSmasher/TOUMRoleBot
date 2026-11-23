@@ -15,11 +15,17 @@ LOG_MESSAGE_MATCH = re.compile(r"\[(\w+)]\s+.+")
 BOT_LOG_CHANNEL_ID = 1571966492600180876
 
 
-async def _get_poll_votes(poll: discord.Poll, role: discord.Role | None) -> set[int]:
-    return set([user.id
-                for answer in poll.answers
-                async for user in answer.voters()
-                if role is None or role in user.roles])
+async def _get_poll_votes(poll: discord.Poll, role: discord.Role | None) -> tuple[set[int], set[int] | None]:
+    user_ids: set[int] = set()
+    role_user_ids: set[int] | None = set() if role else None
+
+    for answer in poll.answers:
+        async for user in answer.voters():
+            user_ids.add(user.id)
+            if role and role_user_ids is not None and role in user.roles:
+                role_user_ids.add(user.id)
+
+    return user_ids, role_user_ids
 
 
 def _message_track_match(content: str) -> tuple[int, int, int] | None:
@@ -180,8 +186,8 @@ class MongyClient(discord.Client):
 
     # region Poll Tracking
 
-    # (User IDs, Optional[Role], Tracking Message ID, Just Fetched)
-    PollVotes = tuple[set[int], discord.Role | None, int, bool]
+    # (User IDs, Optional[(Role, Role User IDs)], Tracking Message ID, Just Fetched)
+    PollVotes = tuple[set[int], tuple[discord.Role, set[int]] | None, int, bool]
 
     # (Guild ID, Channel ID, Message ID) -> PollVotes
     _poll_votes: dict[tuple[int, int, int], PollVotes] = {}
@@ -189,17 +195,22 @@ class MongyClient(discord.Client):
     async def track_poll(self, message: discord.Message, role: discord.Role | None = None):
         self._cache_sent_message(message)
 
+        user_ids: set[int] = set()
+        role_users: tuple[discord.Role, set[int]] | None = None
+        if role:
+            role_users = (role, set())
+
         guild_id = message.guild.id
-        track_log = self._get_poll_track_log(message, role, 0)
+        track_log = self._get_poll_track_log(message, user_ids, role_users)
         log_channel = self.get_guild_channel(guild_id, self._logging_channel_id(guild_id))
         track_message = await log_channel.send(content=track_log)
         self._cache_sent_message(track_message)
 
-        self._poll_votes[(message.guild.id, message.channel.id, message.id)] = (set(), role, track_message.id, False)
+        self._poll_votes[(message.guild.id, message.channel.id, message.id)] = (user_ids, role_users, track_message.id, False)
 
     async def get_tracked_poll(self, guild_id: int, channel_id: int, message_id: int) -> PollVotes | None:
         update = False
-        result = None
+        result: MongyClient.PollVotes | None = None
 
         key = (guild_id, channel_id, message_id)
         if key not in self._poll_votes:
@@ -208,10 +219,11 @@ class MongyClient(discord.Client):
                 track_message = await self._get_poll_track_message(None, *key)
                 if track_message is not None:
                     role = message.role_mentions[0] if message.role_mentions else None
-                    user_ids = await _get_poll_votes(message.poll, role)
+                    user_ids, role_user_ids = await _get_poll_votes(message.poll, role)
+                    role_users = (role, role_user_ids) if role else None
 
                     update = True
-                    result = (user_ids, role, track_message.id, True)
+                    result = (user_ids, role_users, track_message.id, True)
         else:
             votes = self._poll_votes[key]
             if votes[3]:
@@ -226,7 +238,7 @@ class MongyClient(discord.Client):
         return result
 
     async def _update_poll_track_log(self, guild_id: int, channel_id: int, message_id: int, votes: PollVotes):
-        user_ids, role, track_id, _ = votes
+        user_ids, role_users, track_id, _ = votes
 
         track_message = await self._get_poll_track_message(track_id, guild_id, channel_id, message_id)
         if not track_message:
@@ -236,7 +248,7 @@ class MongyClient(discord.Client):
         if not message:
             return
 
-        track_log = self._get_poll_track_log(message, role, len(user_ids))
+        track_log = self._get_poll_track_log(message, user_ids, role_users)
         await track_message.edit(content=track_log)
 
     async def _get_poll_track_message(self, track_id: int | None, guild_id: int, channel_id: int, message_id: int) -> discord.Message | None:
@@ -256,8 +268,10 @@ class MongyClient(discord.Client):
 
         return None
 
-    def _get_poll_track_log(self, message: discord.Message, role: discord.Role | None, count: int) -> str:
-        members = role.members if role else message.channel.members
+    def _get_poll_track_log(self, message: discord.Message, user_ids: set[int], role_users: tuple[discord.Role, set[int]] | None) -> str:
+        count = len(role_users[1]) if role_users else len(user_ids)
+
+        members = role_users[0].members if role_users else message.channel.members
         total_members = len(members)
         if self.user in members:
             total_members = total_members - 1
@@ -292,7 +306,7 @@ class MongyClient(discord.Client):
         if not poll_votes:
             return
 
-        user_ids, role, _, just_fetched = poll_votes
+        user_ids, role_users, _, just_fetched = poll_votes
 
         if not just_fetched and user_id in user_ids:
             return
@@ -301,8 +315,10 @@ class MongyClient(discord.Client):
         if not member:
             return
 
-        if role and role not in member.roles:
-            return
+        if role_users:
+            role, role_user_ids = role_users
+            if role and role in member.roles:
+                role_user_ids.add(user_id)
 
         user_ids.add(user_id)
 
@@ -315,10 +331,13 @@ class MongyClient(discord.Client):
         if not poll_votes:
             return
 
-        user_ids, _, _, just_fetched = poll_votes
+        user_ids, role_users, _, just_fetched = poll_votes
 
         if not just_fetched and user_id not in user_ids:
             return
+
+        if role_users:
+            role_users[1].discard(user_id)
 
         user_ids.discard(user_id)
 
