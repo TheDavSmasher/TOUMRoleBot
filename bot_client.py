@@ -296,12 +296,12 @@ class MongyClient(discord.Client):
     # region Events
 
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent):
-        guild_id, channel_id, message_id = payload.guild_id, payload.channel_id, payload.message_id
-        if (guild_id, channel_id, message_id) not in self._message_cache:
+        key = (payload.guild_id, payload.channel_id, payload.message_id)
+        if key not in self._message_cache:
             return
 
-        channel = self.get_guild_channel(guild_id, channel_id)
-        self._message_cache[(guild_id, channel_id, message_id)] = await channel.fetch_message(message_id)
+        channel = self.get_guild_channel(*key[:2])
+        self._message_cache[key] = await channel.fetch_message(payload.message_id)
 
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent):
         guild_id, channel_id, message_id = payload.guild_id, payload.channel_id, payload.message_id
