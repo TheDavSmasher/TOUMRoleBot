@@ -7,8 +7,8 @@ REACT_ROLE_MATCH = re.compile(fr"^{REACT_ROLE_FORMAT.format(emoji=r"(.+)", role=
 
 MESSAGE_URL_RE = r"https://discord.com/channels/(\d+)/(\d+)/(\d+)"
 
-POLL_TRACK_FORMAT = "[POLL] Tracking session poll in {jump_url}:\n\n **Votes:** {count}/{total_members}"
-POLL_TRACK_MATCH = re.compile(fr"\[POLL] Tracking session poll in {MESSAGE_URL_RE}:\s+\*\*Votes:\*\*\s+\d+/\d+(?:\s+\(\d+/\d+\))?")
+POLL_TRACK_FORMAT = "[POLL] Tracking session poll in {jump_url}:\n"
+POLL_TRACK_MATCH = re.compile(fr"\[POLL] Tracking session poll in {MESSAGE_URL_RE}:\s+")
 
 LOG_MESSAGE_MATCH = re.compile(r"\[(\w+)]\s+.+")
 
@@ -271,8 +271,10 @@ class MongyClient(discord.Client):
         return None
 
     def _get_poll_track_log(self, message: discord.Message, user_ids: set[int], role_users: tuple[discord.Role, set[int]] | None) -> str:
+        log_content = POLL_TRACK_FORMAT.format(jump_url=message.jump_url)
+
         total_members = self._get_member_count(message.channel.members)
-        log_content = POLL_TRACK_FORMAT.format(jump_url=message.jump_url, count=len(user_ids), total_members=total_members)
+        log_content += f"\n **Votes:** {len(user_ids)}/{total_members}"
 
         if role_users:
             role, role_user_ids = role_users
