@@ -77,7 +77,7 @@ class MongyClient(discord.Client):
         if message is None or (match := REACT_ROLE_MATCH.match(message.content)) is None:
             return None
 
-        self._remove_message_cache(guild_id, channel_id, message_id)
+        await self._remove_message_cache(guild_id, channel_id, message_id)
 
         react_emoji = match.group(1)
         role_id = int(match.group(2))
@@ -162,7 +162,7 @@ class MongyClient(discord.Client):
     def _cache_sent_message(self, message: discord.Message):
         self._message_cache[(message.guild.id, message.channel.id, message.id)] = message
 
-    def _remove_message_cache(self, guild_id: int, channel_id: int, message_id: int):
+    async def _remove_message_cache(self, guild_id: int, channel_id: int, message_id: int):
         key = (guild_id, channel_id, message_id)
 
         message = self._message_cache.pop(key, None)
@@ -173,7 +173,9 @@ class MongyClient(discord.Client):
         poll_votes = self._poll_votes.pop(key, None)
         if poll_votes:
             # Remove its track log
-            self._message_cache.pop((guild_id, log_channel_id, poll_votes[2]), None)
+            track_message = self._message_cache.pop((guild_id, log_channel_id, poll_votes[2]), None)
+            if track_message:
+                await track_message.delete()
             return
 
         # If removing track log,
@@ -301,12 +303,12 @@ class MongyClient(discord.Client):
 
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent):
         guild_id, channel_id, message_id = payload.guild_id, payload.channel_id, payload.message_id
-        self._remove_message_cache(guild_id, channel_id, message_id)
+        await self._remove_message_cache(guild_id, channel_id, message_id)
 
     async def on_raw_bulk_message_delete(self, payload: discord.RawBulkMessageDeleteEvent):
         guild_id, channel_id = payload.guild_id, payload.channel_id
         for message_id in payload.message_ids:
-            self._remove_message_cache(guild_id, channel_id, message_id)
+            await self._remove_message_cache(guild_id, channel_id, message_id)
 
     async def on_raw_poll_vote_add(self, payload: discord.RawPollVoteActionEvent):
         guild_id, channel_id, message_id, user_id = payload.guild_id, payload.channel_id, payload.message_id, payload.user_id
