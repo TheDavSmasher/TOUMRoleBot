@@ -12,7 +12,7 @@ from general_layout import BackButton, SwitchButton, LazyLayoutView, best_row_le
 
 # region Data
 
-config = load_config('conf/Default.cfg')
+roles_config = load_config('conf/Default.cfg')
 
 filtered_roles: dict[RoleTeam, list[str]] = {}
 
@@ -40,12 +40,12 @@ def filtered(f: bool):
     filter_data = f
     global filtered_roles
     if len(filtered_roles) == 0:
-        filtered_roles = active_config_roles(config)
+        filtered_roles = active_config_roles(roles_config)
 
 
 def reload_config(b: str | bytes):
-    global config
-    config = load_config(b)
+    global roles_config
+    roles_config = load_config(b)
     global filtered_roles
     filtered_roles = {}
 
