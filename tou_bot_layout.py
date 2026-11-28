@@ -43,7 +43,7 @@ def filtered(f: bool):
         filtered_roles = active_config_roles(roles_config)
 
 
-def reload_config(b: StrOrPath | bytes):
+def reload_config(b: StrOrPath):
     global roles_config
     roles_config = load_roles_preset(b)
     global filtered_roles

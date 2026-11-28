@@ -1,11 +1,13 @@
 import os
 import datetime
+import pathlib
 
 import discord
 from discord import app_commands
 from discord.ext import tasks
 
 from bot_client import MongyClient
+from config_reader import write_to_storage, load_roles_preset, guild_preset_path
 from emoji_transformer import EmojiTransformer
 from role_types import AlignData
 from tou_bot_layout import MongyLayout, filtered, reload_config, get_role_list, RoleLayout
@@ -85,26 +87,98 @@ async def find_role(interaction: discord.Interaction, role: str):
     )
 
 
-@tree.command(name="update_roles", description="Update the roles marked as active.")
+# region Role Presets
+
+@tree.command(name="add_role_preset", description="Add a preset of active roles.")
 @app_commands.describe(config_file="Config file")
-async def update_roles(interaction: discord.Interaction, config_file: discord.Attachment):
+async def add_role_preset(interaction: discord.Interaction, config_file: discord.Attachment, fail_on_exists: bool = False):
     await interaction.response.defer(
         ephemeral=True
     )
+
+    filename = pathlib.Path(config_file.filename).stem
+    preset_path = guild_preset_path(interaction.guild_id, create_folder=True, preset=filename)
+    edit_preset = preset_path.exists()
+
+    if edit_preset and fail_on_exists:
+        raise app_commands.AppCommandError(f"Role preset {filename} already exists.")
+
     config_byes = await config_file.read()
-    reload_config(config_byes)
+    config = load_roles_preset(config_byes)
+
+    write_to_storage(config, preset_path, None)
+    if edit_preset:
+        response = f"Existing preset {filename} was edited."
+    else:
+        response = f"Role preset {filename} added successfully."
+
     await interaction.followup.send(
-        "Active roles updated.",
+        response,
         ephemeral=True
     )
 
 
-@update_roles.error
-async def update_roles_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
-    await interaction.followup.send(
-        f"An error occurred while loading new file: {error}",
+async def _saved_presets_autocomplete(interaction: discord.Interaction, current: str | None) -> list[app_commands.Choice[str]]:
+    saved_presets = [f.stem for f in guild_preset_path(interaction.guild_id).iterdir()
+                     if f.is_file() and not current or current.lower() in f.stem.lower()]
+    return [app_commands.Choice(name=preset, value=preset) for preset in sorted(saved_presets)[:25]]
+
+
+@tree.command(name="change_active_preset", description="Change the active preset.")
+@app_commands.describe(preset="The preset to set as active.")
+@app_commands.autocomplete(preset=_saved_presets_autocomplete)
+async def change_active_preset(interaction: discord.Interaction, preset: str | None):
+    await interaction.response.defer(
         ephemeral=True
     )
+
+    if not preset:
+        preset = "Default"
+        path = "Default"
+    else:
+        path = guild_preset_path(interaction.guild_id, preset=preset)
+
+    reload_config(path)
+
+    await interaction.followup.send(
+        f"Changed active preset to {preset}",
+        ephemeral=True
+    )
+
+
+@add_role_preset.error
+@change_active_preset.error
+async def load_preset_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    await interaction.followup.send(
+        f"An error occurred while loading preset: {error}",
+        ephemeral=True
+    )
+
+
+@tree.command(name="remove_role_preset", description="Remove a preset of active roles.")
+@app_commands.describe(preset="The preset to remove.")
+@app_commands.autocomplete(preset=_saved_presets_autocomplete)
+async def remove_role_preset(interaction: discord.Interaction, preset: str):
+    path = guild_preset_path(interaction.guild_id, preset=preset)
+
+    if not path.exists():
+        raise app_commands.AppCommandError(f"Role preset {preset} does not exist.")
+
+    path.unlink()
+    await interaction.response.send_message(
+        f"Removed role preset {preset}",
+        ephemeral=True
+    )
+
+
+@remove_role_preset.error
+async def remove_role_preset_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    await interaction.response.send_message(
+        f"Could not remove role preset: {error}",
+        ephemeral=True
+    )
+
+# endregion
 
 # endregion
 
