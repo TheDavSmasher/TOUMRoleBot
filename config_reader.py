@@ -1,14 +1,31 @@
 import io
 import re
+import pathlib
 import configparser
 from typing import Callable
 
 from role_types import RoleTeam
 
 ROLE_ACTIVE_PATTERN = re.compile(r"(\w+) TownOfUs\.Roles\.(\w+)\.(\w+)Role", re.IGNORECASE)
+STORAGE_PATH = pathlib.Path("storage")
+PRESETS_PATH = STORAGE_PATH / "conf"
+
+StrOrPath = str | pathlib.Path
 
 
-def load_config(p: str | bytes, req_key: str) -> configparser.ConfigParser:
+def guild_preset_path(guild_id: int, *, create_folder: bool = False, preset: str | None = None) -> pathlib.Path:
+    path = PRESETS_PATH.joinpath(str(guild_id))
+
+    if create_folder and not path.exists():
+        path.mkdir()
+
+    if preset:
+        path = path.joinpath(f"{preset}.cfg")
+
+    return path
+
+
+def load_config(p: StrOrPath | bytes, req_key: str) -> configparser.ConfigParser:
     config = configparser.ConfigParser()
     if isinstance(p, bytes):
         config.read_file(io.StringIO(p.decode()))
@@ -20,25 +37,40 @@ def load_config(p: str | bytes, req_key: str) -> configparser.ConfigParser:
     return config
 
 
-def load_roles_preset(p: str | bytes) -> configparser.ConfigParser:
+def load_roles_preset(p: StrOrPath | bytes) -> configparser.ConfigParser:
     if isinstance(p, bytes):
         return load_config(p, "Roles")
 
-    return read_storage(f"conf/{p}.cfg", "Roles")
+    if isinstance(p, str):
+        path = PRESETS_PATH.joinpath(f"{p}.cfg")
+    else:
+        path = p
+
+    if not path.exists():
+        raise configparser.Error(f"File {path} does not exist.")
+
+    return load_config(path, "Roles")
 
 
-def read_storage(name: str, req_key: str = "FileExists") -> configparser.ConfigParser:
-    return load_config(f"storage/{name}", req_key)
+def read_storage(name: StrOrPath, req_key: str = "FileExists") -> configparser.ConfigParser:
+    return load_config(_str_to_path(STORAGE_PATH, name), req_key)
 
 
-def write_to_storage(config: configparser.ConfigParser, name: str, req_key: str | None = "FileExists") -> configparser.ConfigParser:
+def write_to_storage(config: configparser.ConfigParser, path: StrOrPath, req_key: str | None = "FileExists") -> configparser.ConfigParser:
     if req_key and req_key not in config:
         config.add_section(req_key)
 
-    with open(f"storage/{name}", "w") as f:
+    with _str_to_path(STORAGE_PATH, path).open("w") as f:
         config.write(f)
 
     return config
+
+
+def _str_to_path(parent: pathlib.Path, path: StrOrPath) -> pathlib.Path:
+    if isinstance(path, pathlib.Path):
+        return path
+
+    return parent.joinpath(path)
 
 
 def mod_config_roles(

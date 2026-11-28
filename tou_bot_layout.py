@@ -4,7 +4,7 @@ import discord
 from discord.ui import *
 from discord import SelectOption
 
-from config_reader import load_roles_preset, active_config_roles
+from config_reader import load_roles_preset, active_config_roles, StrOrPath
 from role_types import TeamCatRoles, RoleTeam, RoleDesc, AlignData, RoleAlignment
 from wiki_ref import fetch_all_roles, get_role_desc, get_role_hyperlink, IMAGE_URL
 from general_layout import BackButton, SwitchButton, LazyLayoutView, best_row_length
@@ -43,7 +43,7 @@ def filtered(f: bool):
         filtered_roles = active_config_roles(roles_config)
 
 
-def reload_config(b: str | bytes):
+def reload_config(b: StrOrPath | bytes):
     global roles_config
     roles_config = load_roles_preset(b)
     global filtered_roles
