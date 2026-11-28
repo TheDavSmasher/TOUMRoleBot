@@ -24,9 +24,9 @@ def read_storage(name: str) -> configparser.ConfigParser:
     return load_config(f"storage/{name}.ini", "FileExists")
 
 
-def write_to_storage(config: configparser.ConfigParser, name: str) -> configparser.ConfigParser:
-    if "FileExists" not in config:
-        config.add_section("FileExists")
+def write_to_storage(config: configparser.ConfigParser, name: str, req_key: str | None = "FileExists") -> configparser.ConfigParser:
+    if req_key and req_key not in config:
+        config.add_section(req_key)
 
     with open(f"storage/{name}.ini", "w") as f:
         config.write(f)
