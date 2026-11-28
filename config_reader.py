@@ -20,6 +20,20 @@ def load_config(p: str | bytes, req_key: str = "Roles") -> configparser.ConfigPa
     return config
 
 
+def read_storage(name: str) -> configparser.ConfigParser:
+    return load_config(f"storage/{name}.ini", "FileExists")
+
+
+def write_to_storage(config: configparser.ConfigParser, name: str) -> configparser.ConfigParser:
+    if "FileExists" not in config:
+        config.add_section("FileExists")
+
+    with open(f"storage/{name}.ini", "w") as f:
+        config.write(f)
+
+    return config
+
+
 def mod_config_roles(
         config: configparser.ConfigParser,
         role_pred: Callable[[re.Match[str], int, re.Match[str], int], bool] | None = None
