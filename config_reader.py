@@ -8,13 +8,13 @@ from role_types import RoleTeam
 role_active_pattern = re.compile(r"(\w+) TownOfUs\.Roles\.(\w+)\.(\w+)Role", re.IGNORECASE)
 
 
-def load_config(p: str | bytes) -> configparser.ConfigParser:
+def load_config(p: str | bytes, req_key: str = "Roles") -> configparser.ConfigParser:
     config = configparser.ConfigParser()
     if isinstance(p, bytes):
         config.read_file(io.StringIO(p.decode()))
     else:
         config.read(p)
-    if "Roles" not in config:
+    if req_key not in config:
         raise configparser.ParsingError("Failed to read config file. Please check the file contents.")
 
     return config
