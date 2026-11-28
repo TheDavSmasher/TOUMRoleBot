@@ -12,7 +12,7 @@ from general_layout import BackButton, SwitchButton, LazyLayoutView, best_row_le
 
 # region Data
 
-roles_config = load_config('conf/Default.cfg')
+roles_config = load_config('storage/conf/Default.cfg')
 
 filtered_roles: dict[RoleTeam, list[str]] = {}
 

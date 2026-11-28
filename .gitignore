@@ -5,7 +5,6 @@
 .env
 
 # Specific Configs
-conf/
 **.cfg
 
 # Python initials
