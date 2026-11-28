@@ -70,6 +70,21 @@ async def all_roles(interaction: discord.Interaction):
     )
 
 
+async def find_role_autocomplete(_: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+    role_list = [role for role in get_role_list() if current.lower() in role[0].lower()]
+    return [app_commands.Choice(name=name, value=f"{name}:{align}") for name, align in sorted(role_list)[:25]]
+
+
+@tree.command(name="find_role", description="Find a role by its name.")
+@app_commands.autocomplete(role=find_role_autocomplete)
+async def find_role(interaction: discord.Interaction, role: str):
+    name, align = role.split(':')
+    await interaction.response.send_message(
+        view=RoleLayout(AlignData.from_str(align), name).load(),
+        ephemeral=True
+    )
+
+
 @tree.command(name="update_roles", description="Update the roles marked as active.")
 @app_commands.describe(config_file="Config file")
 async def update_roles(interaction: discord.Interaction, config_file: discord.Attachment):
@@ -88,21 +103,6 @@ async def update_roles(interaction: discord.Interaction, config_file: discord.At
 async def update_roles_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
     await interaction.followup.send(
         f"An error occurred while loading new file: {error}",
-        ephemeral=True
-    )
-
-
-async def find_role_autocomplete(_: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
-    role_list = [role for role in get_role_list() if current.lower() in role[0].lower()]
-    return [app_commands.Choice(name=name, value=f"{name}:{align}") for name, align in sorted(role_list)[:25]]
-
-
-@tree.command(name="find_role", description="Find a role by its name.")
-@app_commands.autocomplete(role=find_role_autocomplete)
-async def find_role(interaction: discord.Interaction, role: str):
-    name, align = role.split(':')
-    await interaction.response.send_message(
-        view=RoleLayout(AlignData.from_str(align), name).load(),
         ephemeral=True
     )
 
