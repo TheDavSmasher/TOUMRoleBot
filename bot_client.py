@@ -1,6 +1,8 @@
 import re
 import discord
+import configparser
 
+from config_reader import write_to_storage, read_storage
 
 REACT_ROLE_FORMAT = "React with {emoji} to this message to receive the {role} role."
 REACT_ROLE_MATCH = re.compile(fr"^{REACT_ROLE_FORMAT.format(emoji=r"(.+)", role=r"<@&(\d+)>")}")
@@ -11,8 +13,6 @@ POLL_TRACK_FORMAT = "[POLL] Tracking session poll in {jump_url}:\n"
 POLL_TRACK_MATCH = re.compile(fr"\[POLL] Tracking session poll in {MESSAGE_URL_RE}:\s+")
 
 LOG_MESSAGE_MATCH = re.compile(r"\[(\w+)]\s+.+")
-
-BOT_LOG_CHANNEL_ID = 1571966492600180876
 
 
 async def _get_poll_votes(poll: discord.Poll, role: discord.Role | None) -> tuple[set[int], set[int] | None]:
@@ -51,6 +51,8 @@ def _valid_track_message(track_message: discord.Message | None, guild_id: int, c
 
 
 class MongyClient(discord.Client):
+    _loaded_guilds_data: tuple[bool, configparser.ConfigParser | None] = (False, None)
+
     def __init__(self):
         intents = discord.Intents.default()
         intents.members = True
@@ -62,6 +64,51 @@ class MongyClient(discord.Client):
         mentions = discord.AllowedMentions(everyone=True)
 
         super().__init__(intents=intents, allowed_mentions=mentions)
+
+    # region Guild Data
+
+    @property
+    def _guilds_data(self) -> configparser.ConfigParser:
+        loaded, guilds_data = self._loaded_guilds_data
+        if loaded:
+            return guilds_data
+
+        config: configparser.ConfigParser
+        try:
+            config = read_storage("guilds")
+        except configparser.ParsingError:
+            config = configparser.ConfigParser()
+
+            for guild in self.guilds:
+                config[f"Guild.{guild.id}"] = {
+                    'log_channel_id': '-1',
+                    'weekly_poll_channel_id': '-1',
+                    'weekly_poll_role_id': '-1',
+                    'react_roles_channel_id': '-1',
+                    'test_channel_id': '-1',
+                }
+
+            config = write_to_storage(config, "guilds")
+
+        self._loaded_guilds_data = (True, config)
+        return config
+
+    def weekly_poll_data(self, guild_id: int) -> tuple[int, int]:
+        channel_id = self._guilds_data.getint(f"Guild.{guild_id}", 'weekly_poll_channel_id')
+        role_id = self._guilds_data.getint(f"Guild.{guild_id}", 'weekly_poll_role_id')
+
+        return channel_id, role_id
+
+    def react_roles_channel_id(self, guild_id: int) -> int:
+        return self._guilds_data.getint(f"Guild.{guild_id}", 'react_roles_channel_id')
+
+    def _logging_channel_id(self, guild_id: int) -> int:
+        return self._guilds_data.getint(f"Guild.{guild_id}", 'log_channel_id')
+
+    def _test_channel_id(self, guild_id: int) -> int:
+        return self._guilds_data.getint(f"Guild.{guild_id}", 'test_channel_id')
+
+    # endregion
 
     # region React Role
 
@@ -403,8 +450,6 @@ class MongyClient(discord.Client):
     # endregion
 
     # region Logging
-    def _logging_channel_id(self, guild_id: int):
-        return BOT_LOG_CHANNEL_ID
 
     async def info(self, guild_id: int, content: str):
         await self._log_level(guild_id, content, "INFO")

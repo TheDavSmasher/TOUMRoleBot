@@ -11,14 +11,6 @@ from role_types import AlignData
 from tou_bot_layout import MongyLayout, filtered, reload_config, get_role_list, RoleLayout
 
 
-MONGY_REGULAR_ROLE_ID = 1572303236080341173
-
-SERVER_ROLES_CHANNEL_ID = 1524624589232017569
-SESSION_PLANNING_CHANNEL_ID = 1470829176066937057
-
-TEST_CHANNEL_ID = 1572055173864362145
-
-
 client = MongyClient()
 tree = app_commands.CommandTree(client)
 
@@ -39,11 +31,13 @@ async def _send_new_poll(guild_id: int, ping: bool = True):
     poll.add_answer(text="Unsure")
     poll.add_answer(text="Not this week")
 
-    channel = client.get_guild_channel(guild_id, SESSION_PLANNING_CHANNEL_ID)
+    channel_id, role_id = client.weekly_poll_data(guild_id)
+
+    channel = client.get_guild_channel(guild_id, channel_id)
 
     role = None
     if ping:
-        role = client.get_guild(guild_id).get_role(MONGY_REGULAR_ROLE_ID)
+        role = client.get_guild(guild_id).get_role(role_id)
 
     message = await channel.send(
         content=role.mention if role else None,
@@ -129,7 +123,7 @@ async def register_react_role(
     react_emoji: app_commands.Transform[discord.PartialEmoji | str, EmojiTransformer],
     desc: str | None = None
 ):
-    channel = client.get_guild_channel(interaction.guild_id, SERVER_ROLES_CHANNEL_ID)
+    channel = client.get_guild_channel(interaction.guild_id, client.react_roles_channel_id(interaction.guild_id))
 
     await client.register_react_role(channel, str(react_emoji), role, desc)
 
