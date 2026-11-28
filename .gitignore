@@ -17,6 +17,9 @@ __pycache__/
 # Virtual Environment
 toum_env/
 
+# Stored Data
+storage/
+
 # Running Files
 nohup.out
 **.pid
