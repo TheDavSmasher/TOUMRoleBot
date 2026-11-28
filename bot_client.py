@@ -75,7 +75,7 @@ class MongyClient(discord.Client):
 
         config: configparser.ConfigParser
         try:
-            config = read_storage("guilds")
+            config = read_storage("guilds.ini")
         except configparser.ParsingError:
             config = configparser.ConfigParser()
 
@@ -88,7 +88,7 @@ class MongyClient(discord.Client):
                     'test_channel_id': '-1',
                 }
 
-            config = write_to_storage(config, "guilds")
+            write_to_storage(config, "guilds.ini")
 
         self._loaded_guilds_data = (True, config)
         return config

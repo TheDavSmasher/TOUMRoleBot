@@ -21,14 +21,14 @@ def load_config(p: str | bytes, req_key: str = "Roles") -> configparser.ConfigPa
 
 
 def read_storage(name: str, req_key: str = "FileExists") -> configparser.ConfigParser:
-    return load_config(f"storage/{name}.ini", req_key)
+    return load_config(f"storage/{name}", req_key)
 
 
 def write_to_storage(config: configparser.ConfigParser, name: str, req_key: str | None = "FileExists") -> configparser.ConfigParser:
     if req_key and req_key not in config:
         config.add_section(req_key)
 
-    with open(f"storage/{name}.ini", "w") as f:
+    with open(f"storage/{name}", "w") as f:
         config.write(f)
 
     return config
