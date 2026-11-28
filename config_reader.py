@@ -8,7 +8,7 @@ from role_types import RoleTeam
 ROLE_ACTIVE_PATTERN = re.compile(r"(\w+) TownOfUs\.Roles\.(\w+)\.(\w+)Role", re.IGNORECASE)
 
 
-def load_config(p: str | bytes, req_key: str = "Roles") -> configparser.ConfigParser:
+def load_config(p: str | bytes, req_key: str) -> configparser.ConfigParser:
     config = configparser.ConfigParser()
     if isinstance(p, bytes):
         config.read_file(io.StringIO(p.decode()))
@@ -18,6 +18,13 @@ def load_config(p: str | bytes, req_key: str = "Roles") -> configparser.ConfigPa
         raise configparser.ParsingError("Failed to read config file. Please check the file contents.")
 
     return config
+
+
+def load_roles_preset(p: str | bytes) -> configparser.ConfigParser:
+    if isinstance(p, bytes):
+        return load_config(p, "Roles")
+
+    return read_storage(f"conf/{p}.cfg", "Roles")
 
 
 def read_storage(name: str, req_key: str = "FileExists") -> configparser.ConfigParser:
