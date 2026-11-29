@@ -1,3 +1,4 @@
+import configparser
 import math
 
 import discord
@@ -12,11 +13,11 @@ from general_layout import BackButton, SwitchButton, LazyLayoutView, best_row_le
 
 # region Data
 
-roles_config = load_roles_preset(None)
+roles_config: dict[int, configparser.ConfigParser] = {}
 
-filtered_roles: dict[RoleTeam, list[str]] = {}
+filtered_roles: dict[int, dict[RoleTeam, list[str]]] = {}
 
-filter_data = False
+DEFAULT_CONFIG = load_roles_preset(None)
 
 role_data: dict[tuple[RoleTeam, str, str], RoleDesc] = {}
 
@@ -35,19 +36,9 @@ team_colors = {
 
 # region Helper Functions
 
-def filtered(f: bool):
-    global filter_data
-    filter_data = f
-    global filtered_roles
-    if len(filtered_roles) == 0:
-        filtered_roles = active_config_roles(roles_config)
-
-
-def reload_config(b: tuple[int, str] | None):
-    global roles_config
-    roles_config = load_roles_preset(b)
-    global filtered_roles
-    filtered_roles = {}
+def reload_config(guild_id: int, b: str | None):
+    roles_config[guild_id] = load_roles_preset((guild_id, b) if b else None)
+    filtered_roles[guild_id] = {}
 
 
 def load_data():
@@ -88,7 +79,7 @@ class RoleContainer(Container):
 
 
 class RoleLayout(LazyLayoutView):
-    def __init__(self, alignment: AlignData, name: str, parent_view: LayoutView = None):
+    def __init__(self, alignment: AlignData, name: str, parent_view: LayoutView | None):
         super().__init__(parent_view)
         self.team = alignment.team
         self.category = alignment.category
@@ -108,15 +99,15 @@ class RoleLayout(LazyLayoutView):
 # region Category
 
 class CategoryContainer(Container):
-    def __init__(self, alignment: AlignData, parent_view: LayoutView = None):
+    def __init__(self, alignment: AlignData, parent_view: LayoutView, guild_id: int, filtered: bool):
         team = alignment.team
         category = alignment.category
         super().__init__(accent_color=team_colors[team])
         self.add_item(TextDisplay(f"## {team.name} {category} Roles"))
         action_row = ActionRow()
         roles = data[team][category]
-        if filter_data:
-            roles = [c_role for c_role in roles if c_role in filtered_roles[team]]
+        if filtered:
+            roles = [c_role for c_role in roles if c_role in filtered_roles[guild_id][team]]
         max_name = max([len(role) for role in roles])
         row_len = best_row_length(len(roles), 5)
         for role in roles:
@@ -133,12 +124,17 @@ class CategoryContainer(Container):
 
 
 class CategoryLayout(LazyLayoutView):
-    def __init__(self, alignment: AlignData, parent_view: LayoutView = None):
+    _guild_id: int
+    _filtered: bool
+
+    def __init__(self, alignment: AlignData, parent_view: LayoutView, guild_id: int, filtered: bool):
         super().__init__(parent_view)
         self.alignment = alignment
+        self._filtered = filtered
+        self._guild_id = guild_id
 
     def _load_view(self):
-        self.add_item(CategoryContainer(self.alignment, self))
+        self.add_item(CategoryContainer(self.alignment, self, self._guild_id, self._filtered))
         if self.parent_view:
             self.add_item(ActionRow(BackButton(self.parent_view)))
 
@@ -148,19 +144,19 @@ class CategoryLayout(LazyLayoutView):
 # region Teams
 
 class TeamContainer(Container):
-    def __init__(self, team: RoleTeam, parent_view: LayoutView = None):
+    def __init__(self, team: RoleTeam, parent_view: LayoutView, guild_id: int, filtered: bool):
         super().__init__(accent_color=team_colors[team])
         self.add_item(TextDisplay(f"## {team.name} Roles"))
 
         for cat_n, cat_roles in data[team].items():
-            if filter_data:
-                cat_roles = [c_role for c_role in cat_roles if c_role in filtered_roles[team]]
+            if filtered:
+                cat_roles = [c_role for c_role in cat_roles if c_role in filtered_roles[guild_id][team]]
             if len(cat_roles) == 0:
                 continue
             self.add_item(Section(
                 TextDisplay(f"### {cat_n}"),
                 accessory=SwitchButton(
-                    CategoryLayout(AlignData(team, cat_n), parent_view),
+                    CategoryLayout(AlignData(team, cat_n), parent_view, guild_id, filtered),
                     "View"
                 )
             ))
@@ -169,9 +165,9 @@ class TeamContainer(Container):
 
 
 class TeamLayout(LayoutView):
-    def __init__(self, team: RoleTeam, parent_view: LayoutView = None):
+    def __init__(self, team: RoleTeam, parent_view: LayoutView, guild_id: int, filtered: bool):
         super().__init__(timeout=None)
-        self.add_item(TeamContainer(team, self))
+        self.add_item(TeamContainer(team, self, guild_id, filtered))
         if parent_view:
             self.add_item(ActionRow(BackButton(parent_view)))
 
@@ -181,7 +177,10 @@ class TeamLayout(LayoutView):
 # region Main
 
 class MongyTeamSelect(Select):
-    def __init__(self):
+    _guild_id: int
+    _filtered: bool
+
+    def __init__(self, guild_id: int, filtered: bool):
         super().__init__(
             placeholder="Select the team of the Role...",
             options=[
@@ -189,16 +188,26 @@ class MongyTeamSelect(Select):
                 for team in RoleTeam
             ]
         )
+        self._filtered = filtered
+        self.guild_id = guild_id
         load_data()
 
     async def callback(self, interaction: discord.Interaction):
         team = RoleTeam(int(self.values[0]))
         await interaction.response.edit_message(
-            view=TeamLayout(team, self.view)
+            view=TeamLayout(team, self.view, self.guild_id, self._filtered)
         )
 
 
 class MongyLayout(LayoutView):
-    action_row = ActionRow(MongyTeamSelect())
+    def __init__(self, guild_id: int, filtered: bool):
+        super().__init__()
+        if guild_id not in roles_config:
+            roles_config[guild_id] = DEFAULT_CONFIG
+
+        if guild_id not in filtered_roles or len(filtered_roles[guild_id]) == 0:
+            filtered_roles[guild_id] = active_config_roles(roles_config[guild_id])
+
+        self.add_item(ActionRow(MongyTeamSelect(guild_id, filtered)))
 
 # endregion

@@ -10,7 +10,7 @@ from bot_client import MongyClient
 from config_reader import write_to_storage, load_roles_preset, guild_preset_path
 from emoji_transformer import EmojiTransformer
 from role_types import AlignData
-from tou_bot_layout import MongyLayout, filtered, reload_config, get_role_list, RoleLayout
+from tou_bot_layout import MongyLayout, reload_config, get_role_list, RoleLayout
 
 
 client = MongyClient()
@@ -56,18 +56,16 @@ async def _send_new_poll(guild_id: int, ping: bool = True):
 
 @tree.command(name="active_roles", description="View the currently active roles.")
 async def active_roles(interaction: discord.Interaction):
-    filtered(True)
     await interaction.response.send_message(
-        view=MongyLayout(),
+        view=MongyLayout(interaction.guild_id, True),
         ephemeral=True
     )
 
 
 @tree.command(name="all_roles", description="View all roles in the mod.")
 async def all_roles(interaction: discord.Interaction):
-    filtered(False)
     await interaction.response.send_message(
-        view=MongyLayout(),
+        view=MongyLayout(interaction.guild_id, False),
         ephemeral=True
     )
 
@@ -82,7 +80,7 @@ async def find_role_autocomplete(_: discord.Interaction, current: str) -> list[a
 async def find_role(interaction: discord.Interaction, role: str):
     name, align = role.split(':')
     await interaction.response.send_message(
-        view=RoleLayout(AlignData.from_str(align), name).load(),
+        view=RoleLayout(AlignData.from_str(align), name, None).load(),
         ephemeral=True
     )
 
@@ -132,10 +130,7 @@ async def change_active_preset(interaction: discord.Interaction, preset: str | N
         ephemeral=True
     )
 
-    if not preset:
-        reload_config(None)
-    else:
-        reload_config((interaction.guild_id, preset))
+    reload_config(interaction.guild_id, preset)
 
     await interaction.followup.send(
         f"Changed active preset to {preset}",
