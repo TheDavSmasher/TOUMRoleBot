@@ -327,7 +327,7 @@ class MongyClient(discord.Client):
         log_content = POLL_TRACK_FORMAT.format(jump_url=message.jump_url)
 
         total_members, missing_members = self._get_member_count(user_ids, message.channel.members)
-        log_content += f"\n **Votes:** {len(user_ids)}/{total_members}"
+        log_content += f"\n**Votes:** {len(user_ids)}/{total_members}"
 
         role_missing_members: list[discord.Member] = []
         if role_users:
@@ -341,7 +341,7 @@ class MongyClient(discord.Client):
         if missing_members or role_missing_members:
             log_content += "\n\nMissing votes:\n"
             if missing_members:
-                log_content += " " + ", ".join(m.mention for m in missing_members)
+                log_content += ", ".join(m.mention for m in missing_members)
             if role_missing_members:
                 log_content += " (" + ", ".join(m.mention for m in role_missing_members) + ")"
 
