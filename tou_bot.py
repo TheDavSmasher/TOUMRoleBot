@@ -252,12 +252,12 @@ async def register_react_role_error(interaction: discord.Interaction, error: app
 
 # region Loops
 
-utc = datetime.timezone.utc
+timezone = datetime.datetime.now().astimezone().tzinfo
 
 
-@tasks.loop(time=datetime.time(hour=20, tzinfo=utc))
+@tasks.loop(time=datetime.time(hour=14, tzinfo=timezone))
 async def weekly_poll():
-    if datetime.datetime.now(utc).weekday() != 6:
+    if datetime.datetime.now(timezone).weekday() != 6:
         return
 
     for guild in client.guilds:
