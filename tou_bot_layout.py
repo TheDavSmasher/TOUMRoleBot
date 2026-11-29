@@ -13,7 +13,7 @@ from general_layout import BackButton, SwitchButton, LazyLayoutView, best_row_le
 
 # region Data
 
-roles_config: dict[int, configparser.ConfigParser] = {}
+roles_config: dict[int, configparser.ConfigParser | None] = {}
 
 filtered_roles: dict[int, dict[RoleTeam, list[str]]] = {}
 
@@ -36,8 +36,19 @@ team_colors = {
 
 # region Helper Functions
 
+def _get_roles_config(guild_id: int) -> configparser.ConfigParser:
+    if guild_id not in roles_config:
+        roles_config[guild_id] = None
+
+    if roles_config[guild_id] is None:
+        return DEFAULT_CONFIG
+
+    return roles_config[guild_id]
+
+
 def reload_config(guild_id: int, b: str | None):
-    roles_config[guild_id] = load_roles_preset((guild_id, b) if b else None)
+    config = load_roles_preset((guild_id, b) if b else None)
+    roles_config[guild_id] = config if b else None
     filtered_roles[guild_id] = {}
 
 
@@ -202,11 +213,8 @@ class MongyTeamSelect(Select):
 class MongyLayout(LayoutView):
     def __init__(self, guild_id: int, filtered: bool):
         super().__init__()
-        if guild_id not in roles_config:
-            roles_config[guild_id] = DEFAULT_CONFIG
-
         if guild_id not in filtered_roles or len(filtered_roles[guild_id]) == 0:
-            filtered_roles[guild_id] = active_config_roles(roles_config[guild_id])
+            filtered_roles[guild_id] = active_config_roles(_get_roles_config(guild_id))
 
         self.add_item(ActionRow(MongyTeamSelect(guild_id, filtered)))
 
