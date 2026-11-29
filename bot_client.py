@@ -1,4 +1,6 @@
 import re
+from dataclasses import dataclass
+
 import discord
 import configparser
 
@@ -48,6 +50,14 @@ def _valid_track_message(track_message: discord.Message | None, guild_id: int, c
         return False
 
     return True
+
+
+@dataclass
+class PollVotes:
+    user_ids: set[int]
+    role_users: tuple[discord.Role, set[int]] | None
+    track_message_id: int
+    just_fetched: bool
 
 
 class MongyClient(discord.Client):
@@ -220,7 +230,7 @@ class MongyClient(discord.Client):
         poll_votes = self._poll_votes.pop(key, None)
         if poll_votes:
             # Remove its track log
-            track_message = self._message_cache.pop((guild_id, log_channel_id, poll_votes[2]), None)
+            track_message = self._message_cache.pop((guild_id, log_channel_id, poll_votes.track_message_id), None)
             if track_message and delete:
                 await track_message.delete()
             return
@@ -234,9 +244,6 @@ class MongyClient(discord.Client):
     # endregion
 
     # region Poll Tracking
-
-    # (User IDs, Optional[(Role, Role User IDs)], Tracking Message ID, Just Fetched)
-    PollVotes = tuple[set[int], tuple[discord.Role, set[int]] | None, int, bool]
 
     # (Guild ID, Channel ID, Message ID) -> PollVotes
     _poll_votes: dict[tuple[int, int, int], PollVotes] = {}
@@ -261,12 +268,9 @@ class MongyClient(discord.Client):
         )
         self._cache_sent_message(track_message)
 
-        self._poll_votes[(message.guild.id, message.channel.id, message.id)] = (user_ids, role_users, track_message.id, False)
+        self._poll_votes[(message.guild.id, message.channel.id, message.id)] = PollVotes(user_ids, role_users, track_message.id, False)
 
     async def get_tracked_poll(self, guild_id: int, channel_id: int, message_id: int) -> PollVotes | None:
-        update = False
-        result: MongyClient.PollVotes | None = None
-
         key = (guild_id, channel_id, message_id)
         if key not in self._poll_votes:
             message = await self.get_bot_message(*key)
@@ -277,20 +281,13 @@ class MongyClient(discord.Client):
                     user_ids, role_user_ids = await _get_poll_votes(message.poll, role)
                     role_users = (role, role_user_ids) if role else None
 
-                    update = True
-                    result = (user_ids, role_users, track_message.id, True)
+                    self._poll_votes[key] = PollVotes(user_ids, role_users, track_message.id, True)
         else:
             votes = self._poll_votes[key]
-            if votes[3]:
-                update = True
-                result = (votes[0], votes[1], votes[2], False)
-            else:
-                result = votes
+            if votes.just_fetched:
+                votes.just_fetched = False
 
-        if result and update:
-            self._poll_votes[key] = result
-
-        return result
+        return self._poll_votes.get(key)
 
     async def _update_poll_track_log(self, guild_id: int, channel_id: int, message_id: int, votes: PollVotes):
         user_ids, role_users, track_id, _ = votes
@@ -386,7 +383,7 @@ class MongyClient(discord.Client):
         if not poll_data:
             return False
 
-        track_message = await self._get_poll_track_message(poll_votes[2], *key)
+        track_message = await self._get_poll_track_message(poll_votes.track_message_id, *key)
         if not track_message:
             return False
 
@@ -419,9 +416,9 @@ class MongyClient(discord.Client):
         if not poll_votes:
             return
 
-        user_ids, role_users, _, just_fetched = poll_votes
+        user_ids, role_users = poll_votes.user_ids, poll_votes.role_users
 
-        if not just_fetched and user_id in user_ids:
+        if not poll_votes.just_fetched and user_id in user_ids:
             return
 
         member = self.get_guild_member(guild_id, user_id)
@@ -444,9 +441,9 @@ class MongyClient(discord.Client):
         if not poll_votes:
             return
 
-        user_ids, role_users, _, just_fetched = poll_votes
+        user_ids, role_users, = poll_votes.user_ids, poll_votes.role_users
 
-        if not just_fetched and user_id not in user_ids:
+        if not poll_votes.just_fetched and user_id not in user_ids:
             return
 
         if role_users:
