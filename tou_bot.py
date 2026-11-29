@@ -86,6 +86,8 @@ async def find_role(interaction: discord.Interaction, role: str):
         ephemeral=True
     )
 
+# endregion
+
 
 # region Role Presets
 
@@ -214,8 +216,6 @@ async def remove_role_preset_error(interaction: discord.Interaction, error: app_
         f"Could not remove role preset: {error}",
         ephemeral=True
     )
-
-# endregion
 
 # endregion
 
