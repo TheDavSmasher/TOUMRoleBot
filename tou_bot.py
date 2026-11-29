@@ -7,10 +7,10 @@ from discord import app_commands
 from discord.ext import tasks
 
 from bot_client import MongyClient
-from config_reader import write_to_storage, load_roles_preset, guild_preset_path
+from config_reader import write_to_storage, load_roles_preset, guild_preset_path, DEFAULT_PRESET_PATH
 from emoji_transformer import EmojiTransformer
 from role_types import AlignData
-from tou_bot_layout import MongyLayout, set_active_preset, get_role_list, RoleLayout
+from tou_bot_layout import MongyLayout, set_active_preset, get_role_list, get_roles_preset, RoleLayout
 
 
 client = MongyClient()
@@ -143,6 +143,42 @@ async def change_active_preset(interaction: discord.Interaction, preset: str | N
 async def load_preset_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
     await interaction.followup.send(
         f"An error occurred while loading preset: {error}",
+        ephemeral=True
+    )
+
+
+@tree.command(name="get_preset", description="Get the active preset, or preset by name.")
+@app_commands.describe(preset="The preset to get.")
+@app_commands.autocomplete(preset=_saved_presets_autocomplete)
+async def get_preset(interaction: discord.Interaction, preset: str | None = None):
+    guild_id = interaction.guild.id
+
+    if preset:
+        preset_name = preset
+        preset_path = guild_preset_path(guild_id, preset=preset)
+    else:
+        active_preset_name, _ = get_roles_preset(guild_id)
+
+        if active_preset_name:
+            preset_name = active_preset_name
+            preset_path = guild_preset_path(guild_id, preset=active_preset_name)
+        else:
+            preset_name = "Default"
+            preset_path = DEFAULT_PRESET_PATH
+
+    if not preset_path.exists():
+        raise app_commands.AppCommandError(f"Role preset {preset} does not exist.")
+
+    await interaction.response.send_message(
+        f"{"Got active" if not preset else "Found"} preset: {preset_name}",
+        file=discord.File(preset_path)
+    )
+
+
+@get_preset.error
+async def get_preset_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    await interaction.response.send_message(
+        f"Could not get preset: {error}",
         ephemeral=True
     )
 

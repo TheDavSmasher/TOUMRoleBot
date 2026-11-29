@@ -9,6 +9,7 @@ from role_types import RoleTeam
 ROLE_ACTIVE_PATTERN = re.compile(r"(\w+) TownOfUs\.Roles\.(\w+)\.(\w+)Role", re.IGNORECASE)
 STORAGE_PATH = pathlib.Path("storage")
 PRESETS_PATH = STORAGE_PATH / "conf"
+DEFAULT_PRESET_PATH = PRESETS_PATH / "Default.cfg"
 
 StrOrPath = str | pathlib.Path
 
@@ -40,7 +41,7 @@ def load_config(p: StrOrPath | bytes, req_key: str) -> configparser.ConfigParser
 def load_roles_preset(p: tuple[int, str] | bytes | None) -> configparser.ConfigParser:
     path: pathlib.Path | bytes
     if p is None:
-        path = PRESETS_PATH / "Default.cfg"
+        path = DEFAULT_PRESET_PATH
 
     elif isinstance(p, bytes):
         path = p
