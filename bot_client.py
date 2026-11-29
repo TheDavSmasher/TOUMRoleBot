@@ -252,7 +252,10 @@ class MongyClient(discord.Client):
         guild_id = message.guild.id
         track_log = self._get_poll_track_log(message, user_ids, role_users)
         log_channel = self.get_guild_channel(guild_id, self._logging_channel_id(guild_id))
-        track_message = await log_channel.send(content=track_log)
+        track_message = await log_channel.send(
+            content=track_log,
+            allowed_mentions=discord.AllowedMentions(users=False)
+        )
         self._cache_sent_message(track_message)
 
         self._poll_votes[(message.guild.id, message.channel.id, message.id)] = (user_ids, role_users, track_message.id, False)
