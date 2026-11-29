@@ -61,7 +61,7 @@ class PollVotes:
 
 
 class MongyClient(discord.Client):
-    _loaded_guilds_data: tuple[bool, configparser.ConfigParser | None] = (False, None)
+    _loaded_guilds_data: configparser.ConfigParser | None = None
 
     def __init__(self):
         intents = discord.Intents.default()
@@ -79,28 +79,26 @@ class MongyClient(discord.Client):
 
     @property
     def _guilds_data(self) -> configparser.ConfigParser:
-        loaded, guilds_data = self._loaded_guilds_data
-        if loaded:
-            return guilds_data
+        config = self._loaded_guilds_data
+        if config is None:
+            try:
+                config = read_storage("guilds.ini")
+            except configparser.ParsingError:
+                config = configparser.ConfigParser()
 
-        config: configparser.ConfigParser
-        try:
-            config = read_storage("guilds.ini")
-        except configparser.ParsingError:
-            config = configparser.ConfigParser()
+                for guild in self.guilds:
+                    config[f"Guild.{guild.id}"] = {
+                        'log_channel_id': '-1',
+                        'weekly_poll_channel_id': '-1',
+                        'weekly_poll_role_id': '-1',
+                        'react_roles_channel_id': '-1',
+                        'test_channel_id': '-1',
+                    }
 
-            for guild in self.guilds:
-                config[f"Guild.{guild.id}"] = {
-                    'log_channel_id': '-1',
-                    'weekly_poll_channel_id': '-1',
-                    'weekly_poll_role_id': '-1',
-                    'react_roles_channel_id': '-1',
-                    'test_channel_id': '-1',
-                }
+                write_to_storage(config, "guilds.ini")
 
-            write_to_storage(config, "guilds.ini")
+            self._loaded_guilds_data = config
 
-        self._loaded_guilds_data = (True, config)
         return config
 
     def weekly_poll_data(self, guild_id: int) -> tuple[int, int]:
