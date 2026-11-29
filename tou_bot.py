@@ -89,7 +89,7 @@ async def find_role(interaction: discord.Interaction, role: str):
 
 @tree.command(name="add_role_preset", description="Add a preset of active roles.")
 @app_commands.describe(config_file="Config file")
-async def add_role_preset(interaction: discord.Interaction, config_file: discord.Attachment, fail_on_exists: bool = False):
+async def add_role_preset(interaction: discord.Interaction, config_file: discord.Attachment, fail_on_exists: bool = False, set_active: bool = False):
     await interaction.response.defer(
         ephemeral=True
     )
@@ -107,9 +107,15 @@ async def add_role_preset(interaction: discord.Interaction, config_file: discord
 
     await config_file.save(preset_path)
     if edit_preset:
-        response = f"Existing preset {preset} was edited."
+        response = f"Existing preset {preset} edited successfully"
     else:
-        response = f"Role preset {preset} added successfully."
+        response = f"Role preset {preset} added successfully"
+
+    if set_active:
+        set_active_preset(interaction.guild_id, preset)
+        response += " and set as active."
+    else:
+        response += "."
 
     await interaction.followup.send(
         response,
