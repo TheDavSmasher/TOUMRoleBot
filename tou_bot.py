@@ -36,6 +36,8 @@ async def _send_new_poll(guild_id: int, ping: bool = True):
     channel_id, role_id = client.weekly_poll_data(guild_id)
 
     channel = client.get_guild_channel(guild_id, channel_id)
+    if not channel:
+        return
 
     role = None
     if ping:
@@ -233,6 +235,8 @@ async def register_react_role(
     desc: str | None = None
 ):
     channel = client.get_guild_channel(interaction.guild_id, client.react_roles_channel_id(interaction.guild_id))
+    if not channel:
+        raise app_commands.AppCommandError("Could not find a react role channel.")
 
     await client.register_react_role(channel, str(react_emoji), role, desc)
 

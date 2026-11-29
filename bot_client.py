@@ -242,6 +242,11 @@ class MongyClient(discord.Client):
     _poll_votes: dict[tuple[int, int, int], PollVotes] = {}
 
     async def track_poll(self, message: discord.Message, role: discord.Role | None = None):
+        guild_id = message.guild.id
+        log_channel = self.get_guild_channel(guild_id, self._logging_channel_id(guild_id))
+        if not log_channel:
+            return
+
         self._cache_sent_message(message)
 
         user_ids: set[int] = set()
@@ -249,9 +254,7 @@ class MongyClient(discord.Client):
         if role:
             role_users = (role, set())
 
-        guild_id = message.guild.id
         track_log = self._get_poll_track_log(message, user_ids, role_users)
-        log_channel = self.get_guild_channel(guild_id, self._logging_channel_id(guild_id))
         track_message = await log_channel.send(
             content=track_log,
             allowed_mentions=discord.AllowedMentions(users=False)
@@ -317,6 +320,9 @@ class MongyClient(discord.Client):
             return None
 
         log_channel = self.get_guild_channel(guild_id, log_channel_id)
+        if not log_channel:
+            return None
+
         async for message in log_channel.history():
             if _valid_track_message(message, guild_id, channel_id, message_id):
                 return message
@@ -462,6 +468,9 @@ class MongyClient(discord.Client):
 
     async def _log_level(self, guild_id: int, content: str, level: str):
         channel = self.get_guild_channel(guild_id, self._logging_channel_id(guild_id))
-        return await channel.send(f"[{level}] {content}", allowed_mentions=discord.AllowedMentions.none())
+        if not channel:
+            return
+
+        await channel.send(f"[{level}] {content}", allowed_mentions=discord.AllowedMentions.none())
 
     # endregion
