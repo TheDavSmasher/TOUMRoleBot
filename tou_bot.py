@@ -94,12 +94,12 @@ async def add_role_preset(interaction: discord.Interaction, config_file: discord
         ephemeral=True
     )
 
-    filename = pathlib.Path(config_file.filename).stem
-    preset_path = guild_preset_path(interaction.guild_id, create_folder=True, preset=filename)
+    preset = pathlib.Path(config_file.filename).stem
+    preset_path = guild_preset_path(interaction.guild_id, create_folder=True, preset=preset)
     edit_preset = preset_path.exists()
 
     if edit_preset and fail_on_exists:
-        raise app_commands.AppCommandError(f"Role preset {filename} already exists.")
+        raise app_commands.AppCommandError(f"Role preset {preset} already exists.")
 
     config_byes = await config_file.read()
     if "Roles" not in load_roles_preset(config_byes):
@@ -107,9 +107,9 @@ async def add_role_preset(interaction: discord.Interaction, config_file: discord
 
     await config_file.save(preset_path)
     if edit_preset:
-        response = f"Existing preset {filename} was edited."
+        response = f"Existing preset {preset} was edited."
     else:
-        response = f"Role preset {filename} added successfully."
+        response = f"Role preset {preset} added successfully."
 
     await interaction.followup.send(
         response,
