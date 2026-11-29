@@ -37,17 +37,20 @@ def load_config(p: StrOrPath | bytes, req_key: str) -> configparser.ConfigParser
     return config
 
 
-def load_roles_preset(p: StrOrPath | bytes) -> configparser.ConfigParser:
-    if isinstance(p, bytes):
-        return load_config(p, "Roles")
+def load_roles_preset(p: tuple[int, str] | bytes | None) -> configparser.ConfigParser:
+    path: pathlib.Path | bytes
+    if p is None:
+        path = PRESETS_PATH / "Default.cfg"
 
-    if isinstance(p, str):
-        path = PRESETS_PATH.joinpath(f"{p}.cfg")
-    else:
+    elif isinstance(p, bytes):
         path = p
 
-    if not path.exists():
-        raise configparser.Error(f"File {path} does not exist.")
+    else:
+        guild_id, preset = p
+        path = guild_preset_path(guild_id, preset=preset)
+
+        if not path.exists():
+            raise configparser.Error(f"File {path} does not exist.")
 
     return load_config(path, "Roles")
 

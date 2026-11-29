@@ -133,12 +133,9 @@ async def change_active_preset(interaction: discord.Interaction, preset: str | N
     )
 
     if not preset:
-        preset = "Default"
-        path = "Default"
+        reload_config(None)
     else:
-        path = guild_preset_path(interaction.guild_id, preset=preset)
-
-    reload_config(path)
+        reload_config((interaction.guild_id, preset))
 
     await interaction.followup.send(
         f"Changed active preset to {preset}",
