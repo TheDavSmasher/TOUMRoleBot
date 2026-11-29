@@ -98,12 +98,12 @@ async def add_role_preset(interaction: discord.Interaction, config_file: discord
     preset_path = guild_preset_path(interaction.guild_id, create_folder=True, preset=preset)
     edit_preset = preset_path.exists()
 
-    if edit_preset and fail_on_exists:
-        raise app_commands.AppCommandError(f"Role preset {preset} already exists.")
-
     config_byes = await config_file.read()
     if "Roles" not in load_roles_preset(config_byes):
         raise app_commands.AppCommandError("File does not contain role data.")
+
+    if edit_preset and fail_on_exists:
+        raise app_commands.AppCommandError(f"Role preset {preset} already exists.")
 
     await config_file.save(preset_path)
     if edit_preset:
