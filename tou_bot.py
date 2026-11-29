@@ -10,7 +10,7 @@ from bot_client import MongyClient
 from config_reader import write_to_storage, load_roles_preset, guild_preset_path
 from emoji_transformer import EmojiTransformer
 from role_types import AlignData
-from tou_bot_layout import MongyLayout, reload_config, get_role_list, RoleLayout
+from tou_bot_layout import MongyLayout, set_active_preset, get_role_list, RoleLayout
 
 
 client = MongyClient()
@@ -130,7 +130,7 @@ async def change_active_preset(interaction: discord.Interaction, preset: str | N
         ephemeral=True
     )
 
-    reload_config(interaction.guild_id, preset)
+    set_active_preset(interaction.guild_id, preset)
 
     await interaction.followup.send(
         f"Changed active preset to {preset}",

@@ -36,7 +36,7 @@ team_colors = {
 
 # region Helper Functions
 
-def _get_roles_config(guild_id: int) -> configparser.ConfigParser:
+def _get_roles_preset(guild_id: int) -> configparser.ConfigParser:
     if guild_id not in roles_config:
         roles_config[guild_id] = None
 
@@ -46,7 +46,7 @@ def _get_roles_config(guild_id: int) -> configparser.ConfigParser:
     return roles_config[guild_id]
 
 
-def reload_config(guild_id: int, b: str | None):
+def set_active_preset(guild_id: int, b: str | None):
     config = load_roles_preset((guild_id, b) if b else None)
     roles_config[guild_id] = config if b else None
     filtered_roles[guild_id] = {}
@@ -214,7 +214,7 @@ class MongyLayout(LayoutView):
     def __init__(self, guild_id: int, filtered: bool):
         super().__init__()
         if guild_id not in filtered_roles or len(filtered_roles[guild_id]) == 0:
-            filtered_roles[guild_id] = active_config_roles(_get_roles_config(guild_id))
+            filtered_roles[guild_id] = active_config_roles(_get_roles_preset(guild_id))
 
         self.add_item(ActionRow(MongyTeamSelect(guild_id, filtered)))
 
