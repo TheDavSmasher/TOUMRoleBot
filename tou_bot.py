@@ -7,7 +7,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from bot_client import MongyClient
-from config_reader import write_to_storage, load_roles_preset, guild_preset_path, DEFAULT_PRESET_PATH
+from config_reader import load_roles_preset, guild_preset_path, DEFAULT_PRESET_PATH
 from emoji_transformer import EmojiTransformer
 from role_types import AlignData
 from tou_bot_layout import MongyLayout, set_active_preset, get_role_list, get_roles_preset, RoleLayout
@@ -102,9 +102,10 @@ async def add_role_preset(interaction: discord.Interaction, config_file: discord
         raise app_commands.AppCommandError(f"Role preset {filename} already exists.")
 
     config_byes = await config_file.read()
-    config = load_roles_preset(config_byes)
+    if "Roles" not in load_roles_preset(config_byes):
+        raise app_commands.AppCommandError("File does not contain role data.")
 
-    write_to_storage(config, preset_path, None)
+    await config_file.save(preset_path)
     if edit_preset:
         response = f"Existing preset {filename} was edited."
     else:
