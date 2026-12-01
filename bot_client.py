@@ -288,9 +288,7 @@ class MongyClient(discord.Client):
         return self._poll_votes.get(key)
 
     async def _update_poll_track_log(self, guild_id: int, channel_id: int, message_id: int, votes: PollVotes):
-        user_ids, role_users, track_id, _ = votes
-
-        track_message = await self._get_poll_track_message(track_id, guild_id, channel_id, message_id)
+        track_message = await self._get_poll_track_message(votes.track_message_id, guild_id, channel_id, message_id)
         if not track_message:
             return
 
@@ -298,7 +296,7 @@ class MongyClient(discord.Client):
         if not message:
             return
 
-        track_log = self._get_poll_track_log(message, user_ids, role_users)
+        track_log = self._get_poll_track_log(message, votes.user_ids, votes.role_users)
         await track_message.edit(
             content=track_log,
             allowed_mentions=discord.AllowedMentions(users=False)
