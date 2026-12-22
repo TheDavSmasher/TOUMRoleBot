@@ -12,7 +12,7 @@ REACT_ROLE_MATCH = re.compile(fr"^{REACT_ROLE_FORMAT.format(emoji=r"(.+)", role=
 MESSAGE_URL_RE = r"https://discord.com/channels/(\d+)/(\d+)/(\d+)"
 
 POLL_TRACK_FORMAT = "[POLL] Tracking session poll in {jump_url}:\n"
-POLL_TRACK_MATCH = re.compile(fr"\[POLL] (?:T|(Finished t))racking session poll in {MESSAGE_URL_RE}:\s+")
+POLL_TRACK_MATCH = re.compile(fr"\[POLL] (?:T|(Finished t))racking session poll in {MESSAGE_URL_RE}(?:\.|:\s+)")
 
 LOG_MESSAGE_MATCH = re.compile(r"\[(\w+)]\s+.+")
 
