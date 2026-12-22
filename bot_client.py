@@ -288,7 +288,36 @@ class MongyClient(discord.Client):
 
         return self._poll_votes.get(key)
 
-    async def _update_poll_track_log(self, guild_id: int, channel_id: int, message_id: int, votes: PollVotes):
+    async def try_update_poll_track(self, payload: discord.RawReactionActionEvent) -> bool:
+        guild_id, log_channel_id, track_id = payload.guild_id, payload.channel_id, payload.message_id
+
+        track_message = await self.get_bot_message(guild_id, log_channel_id, track_id)
+        if not track_message:
+            return False
+
+        track_match = _message_track_match(track_message.content)
+        if not track_match:
+            return False
+
+        finished, poll_match = track_match
+        if finished:
+            return False
+
+        self._poll_votes.pop(poll_match, None)
+        poll_votes = await self.get_tracked_poll(*poll_match)
+        if not poll_votes:
+            return False
+
+        await self._update_poll_track_log_finish(poll_match, poll_votes, False)
+        await track_message.remove_reaction(payload.emoji, payload.member)
+
+        return True
+
+    async def _update_poll_track_log_finish(self, key: tuple[int, int, int], votes: PollVotes, is_finalized: bool):
+        guild_id, channel_id, message_id = key
+        await self._update_poll_track_log(guild_id, channel_id, message_id, votes, True if is_finalized else None)
+
+    async def _update_poll_track_log(self, guild_id: int, channel_id: int, message_id: int, votes: PollVotes, is_finalized: bool | None = False):
         track_message = await self._get_poll_track_message(votes.track_message_id, guild_id, channel_id, message_id)
         if not track_message:
             return
@@ -297,7 +326,11 @@ class MongyClient(discord.Client):
         if not message:
             return
 
-        track_log = self._get_poll_track_log(message, votes.user_ids, votes.role_users)
+        if is_finalized or (is_finalized is None and message.poll.is_finalized()):
+            track_log = f"[POLL] Finished tracking session poll in {message.jump_url}."
+        else:
+            track_log = self._get_poll_track_log(message, votes.user_ids, votes.role_users)
+
         await track_message.edit(
             content=track_log,
             allowed_mentions=discord.AllowedMentions(users=False)
@@ -380,19 +413,11 @@ class MongyClient(discord.Client):
         if not poll_data:
             return False
 
-        track_message = await self._get_poll_track_message(poll_votes.track_message_id, *key)
-        if not track_message:
-            return False
-
-        message = await self.get_bot_message(*key)
-        if not message:
-            return False
-
         results = poll_data.get("results", {})
         if not results.get("is_finalized"):
             return False
 
-        await track_message.edit(content=f"[POLL] Finished tracking session poll in {message.jump_url}.")
+        await self._update_poll_track_log_finish(key, poll_votes, True)
 
         await self._remove_message_cache(*key, False)
         return True

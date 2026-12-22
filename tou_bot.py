@@ -275,6 +275,9 @@ async def before_poll():
 
 @client.event
 async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
+    if await client.try_update_poll_track(payload):
+        return
+
     guild_id, channel_id, message_id, user_id = payload.guild_id, payload.channel_id, payload.message_id, payload.user_id
 
     member = client.get_guild_member(guild_id, user_id)
