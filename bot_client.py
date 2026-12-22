@@ -12,7 +12,7 @@ REACT_ROLE_MATCH = re.compile(fr"^{REACT_ROLE_FORMAT.format(emoji=r"(.+)", role=
 MESSAGE_URL_RE = r"https://discord.com/channels/(\d+)/(\d+)/(\d+)"
 
 POLL_TRACK_FORMAT = "[POLL] Tracking session poll in {jump_url}:\n"
-POLL_TRACK_MATCH = re.compile(fr"\[POLL] Tracking session poll in {MESSAGE_URL_RE}:\s+")
+POLL_TRACK_MATCH = re.compile(fr"\[POLL] (?:T|(Finished t))racking session poll in {MESSAGE_URL_RE}:\s+")
 
 LOG_MESSAGE_MATCH = re.compile(r"\[(\w+)]\s+.+")
 
@@ -30,12 +30,12 @@ async def _get_poll_votes(poll: discord.Poll, role: discord.Role | None) -> tupl
     return user_ids, role_user_ids
 
 
-def _message_track_match(content: str) -> tuple[int, int, int] | None:
+def _message_track_match(content: str) -> tuple[bool, tuple[int, int, int]] | None:
     track_match = POLL_TRACK_MATCH.match(content)
     if not track_match:
         return None
 
-    return int(track_match.group(1)), int(track_match.group(2)), int(track_match.group(3))
+    return track_match.group(1), (int(track_match.group(2)), int(track_match.group(3)), int(track_match.group(4)))
 
 
 def _valid_track_message(track_message: discord.Message | None, guild_id: int, channel_id: int, message_id: int) -> bool:
@@ -44,9 +44,10 @@ def _valid_track_message(track_message: discord.Message | None, guild_id: int, c
 
     track_match = _message_track_match(track_message.content)
     if (not track_match or
-            track_match[0] != guild_id or
-            track_match[1] != channel_id or
-            track_match[2] != message_id):
+            track_match[0] or
+            track_match[1][0] != guild_id or
+            track_match[1][1] != channel_id or
+            track_match[1][2] != message_id):
         return False
 
     return True
@@ -209,7 +210,7 @@ class MongyClient(discord.Client):
                     log_match = LOG_MESSAGE_MATCH.match(message.content)
                     poll_match = _message_track_match(message.content)
                     if (log_match is None or log_match.group(1) not in ("INFO", "ERROR") or
-                            (poll_match is not None and self.get_bot_message(*poll_match))):
+                            (poll_match is not None and not poll_match[0] and self.get_bot_message(*(poll_match[1])))):
                         self._message_cache[key] = message
 
         return self._message_cache.get(key)
@@ -237,7 +238,7 @@ class MongyClient(discord.Client):
         if (message and channel_id == log_channel_id and
                 (poll_match := _message_track_match(message.content)) is not None):
             # Remove its poll tracking
-            self._message_cache.pop(poll_match, None)
+            self._message_cache.pop(poll_match[1], None)
 
     # endregion
 
