@@ -210,7 +210,7 @@ class MongyClient(discord.Client):
                     log_match = LOG_MESSAGE_MATCH.match(message.content)
                     poll_match = _message_track_match(message.content)
                     if (log_match is None or log_match.group(1) not in ("INFO", "ERROR") or
-                            (poll_match is not None and not poll_match[0] and self.get_bot_message(*(poll_match[1])))):
+                            (poll_match is not None and not poll_match[0] and await self.get_bot_message(*(poll_match[1])))):
                         self._message_cache[key] = message
 
         return self._message_cache.get(key)
